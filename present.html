@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Catch Your Present</title>
+<style>
+  body {
+    margin: 0;
+    background: #fff8e7;
+    overflow: hidden;
+    font-family: sans-serif;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  /* --- Intro & Empty Animation Styles --- */
+  #intro-container, #empty-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    z-index: 100; 
+    max-width: 90%;
+    transition: opacity 0.8s ease-out;
+    position: absolute;
+  }
+  
+  #empty-container {
+      opacity: 0;
+      pointer-events: none;
+  }
+
+  .word-spacer {
+    width: 30px; 
+    height: 1px;
+  }
+
+  .intro-letter, .empty-letter {
+    height: 90px;
+    margin: 5px;
+  }
+  
+  .intro-letter {
+    opacity: 0; 
+    animation: bounceIn 1.0s cubic-bezier(0.215, 0.610, 0.355, 1.000) forwards;
+  }
+  
+  .empty-letter {
+      opacity: 0;
+      animation: fadeInOut 1.5s ease-out forwards;
+      transform: scale(0.8) rotate(5deg);
+  }
+
+  @media (max-width: 600px) {
+    .intro-letter, .empty-letter { height: 50px; margin: 2px; }
+  }
+
+  /* The Hopping Effect (reused for intro) */
+  @keyframes bounceIn {
+    0% {
+      opacity: 0;
+      transform: translate3d(-20px, -600px, 0) scaleY(3);
+    }
+    60% {
+      opacity: 1;
+      transform: translate3d(0, 25px, 0) scaleY(0.9);
+    }
+    75% {
+      transform: translate3d(0, -10px, 0) scaleY(0.95);
+    }
+    90% {
+      transform: translate3d(0, 5px, 0) scaleY(0.985);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  
+  /* Fade In, Hold, and Fade Out effect for 'EMPTY' */
+  @keyframes fadeInOut {
+      0% { opacity: 0; transform: scale(0.8); }
+      20% { opacity: 1; transform: scale(1.1); }
+      80% { opacity: 1; transform: scale(1.0); }
+      100% { opacity: 0; transform: scale(0.7); }
+  }
+
+  /* --- Present Falling Styles --- */
+  .present {
+    position: absolute;
+    top: -150px; 
+    z-index: 1; 
+    animation: fall linear forwards;
+    cursor: pointer;
+    transition: all 1s ease-out; 
+  }
+
+  @keyframes fall {
+    0% { transform: translateY(0) rotate(0deg); }
+    100% { transform: translateY(130vh) rotate(360deg); }
+  }
+</style>
+</head>
+<body>
+
+<div id="intro-container"></div>
+<div id="empty-container"></div>
+<a id="download-link" 
+   href="https://drive.google.com/file/d/1dSC0jPtLMzQ3vC1FR8uerM-4eid6lZgt/view?usp=sharing" 
+   target="_blank" 
+   style="display:none;">
+</a>
+<script>
+  // --- CONFIGURATION ---
+  
+  // 1. The Presents
+  const correctPresentImg = "present6.png"; 
+  const decoyPresentImgs = [
+    "present1.png", "present2.png", "present3.png", "present5.png", 
+    "present8.png", "present9.png", "present10.png", 
+    "present11.png", "present12.png", "present14.png"
+  ];
+  const correctPresentChance = 1 / 15; // 1 in 15 chance
+  
+  // The UNPACKING SEQUENCE 
+  const unpackSequence = [
+      "unpacking1.png", 
+      "unpacking2.png", 
+      "unpacking3.png"
+  ];
+
+  // 2. The Letter Map for INTRO
+  const sentenceConfig = [
+      { src: "c.png" }, { src: "a.png" }, { src: "t.png" }, { src: "c_blue.png" }, { src: "h.png" },
+      "SPACE", 
+      { src: "y.png" }, { src: "o.png" }, { src: "u.png" }, { src: "r.png" },
+      "SPACE", 
+      { src: "p.png" }, { src: "r.png" }, { src: "e.png" }, { src: "s.png" }, { src: "e.png" }, { src: "n.png" }, { src: "t.png" } 
+  ];
+  
+  // 3. The Letter Map for EMPTY
+  const emptySentenceConfig = [
+      { src: "e.png" }, { src: "m.png" }, { src: "p.png" }, { src: "t.png" }, { src: "y.png" }      
+  ];
+
+  // --- GLOBAL STATE ---
+  const introContainer = document.getElementById('intro-container');
+  const emptyContainer = document.getElementById('empty-container');
+  let gameInterval = null; // Initialize as null to track active interval
+  let isGameActive = true; 
+
+  // --- UTILITY ---
+  function getRandomItem(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+
+  // --- INTRO SEQUENCE ---
+  function runIntro() {
+      let delayCounter = 0;
+      let totalTime = 0;
+
+      sentenceConfig.forEach((item) => {
+          if (item === "SPACE") {
+              const spacer = document.createElement("div");
+              spacer.className = "word-spacer";
+              introContainer.appendChild(spacer);
+              return;
+          }
+
+          const img = document.createElement("img");
+          img.src = item.src;
+          img.className = "intro-letter";
+          
+          const delay = delayCounter * 0.1; 
+          img.style.animationDelay = delay + "s";
+          
+          introContainer.appendChild(img);
+          
+          delayCounter++;
+          totalTime = Math.max(totalTime, (delay + 1.2) * 1000); 
+      });
+
+      // After animation finishes, wait 2 seconds, then fade out
+      setTimeout(() => {
+          introContainer.style.opacity = 0;
+          
+          // Wait for fade out to finish (0.8s), then start game
+          setTimeout(() => {
+              introContainer.remove();
+              // Resetting state for the first call to startGame after intro
+              isGameActive = true; 
+              gameInterval = null; 
+              startGame();
+          }, 800);
+
+      }, totalTime + 2000); 
+  }
+
+
+  // --- GAME LOGIC ---
+  function spawnPresent() {
+    if (!isGameActive) return;
+
+    const p = document.createElement("img");
+    
+    // Determine if this is the correct present
+    const isCorrect = Math.random() < correctPresentChance;
+
+    if (isCorrect) {
+        p.src = correctPresentImg;
+        p.dataset.presentType = 'correct'; 
+    } else {
+        p.src = getRandomItem(decoyPresentImgs);
+        p.dataset.presentType = 'decoy'; 
+    }
+    
+    p.className = "present";
+
+    // Random size
+    const size = 50 + Math.random() * 70; 
+    p.style.width = size + "px";
+
+    // Random X position
+    p.style.left = Math.random() * (window.innerWidth - size) + "px";
+    
+    // Random fall speed
+    p.style.animationDuration = 3 + Math.random() * 5 + "s"; 
+
+    p.addEventListener("click", () => {
+        handlePresentClick(p);
+    });
+
+    document.body.appendChild(p);
+
+    // Clean up DOM after animation
+    setTimeout(() => p.remove(), 9000);
+  }
+
+  function startGame() {
+      // Prevents starting a new interval if one is already running
+      if (gameInterval !== null) return; 
+      
+      isGameActive = true;
+      // Spawn a present every 400ms
+      gameInterval = setInterval(spawnPresent, 400);
+  }
+
+
+  // --- PRESENT CLICK HANDLER (Central Stopper) ---
+
+  function handlePresentClick(clickedPresent) {
+      if (!isGameActive) return;
+
+      // 1. STOP THE GAME AND CLEAR THE INTERVAL ID
+      isGameActive = false;
+      clearInterval(gameInterval);
+      gameInterval = null; // IMPORTANT: Reset to null so startGame can run again
+      
+      // Remove all existing presents except the one clicked
+      document.querySelectorAll('.present').forEach(p => {
+          if (p !== clickedPresent) {
+              p.remove();
+          }
+      });
+      
+      if (clickedPresent.dataset.presentType === 'correct') {
+          handleUnpackClick(clickedPresent);
+      } else {
+          handleEmptyClick(clickedPresent);
+      }
+  }
+
+  // --- UNPACKING SEQUENCE (CORRECT PRESENT) ---
+
+  function handleUnpackClick(clickedPresent) {
+      // 1. Center and stabilize the clicked present
+      clickedPresent.style.animation = 'none'; 
+      clickedPresent.style.cursor = 'default';
+      
+      const targetSize = 250; 
+      const centerX = (window.innerWidth / 2) - (targetSize / 2);
+      const centerY = (window.innerHeight / 2) - (targetSize / 2);
+
+      clickedPresent.style.left = centerX + 'px';
+      clickedPresent.style.top = centerY + 'px';
+      clickedPresent.style.transform = 'translateY(0) rotate(0deg)'; 
+      clickedPresent.style.width = targetSize + 'px'; 
+      clickedPresent.style.height = targetSize + 'px';
+
+      // 2. Start the unpacking image swap sequence
+      setTimeout(() => {
+          let step = 0;
+          const swapInterval = 600; 
+
+          const unpackInterval = setInterval(() => {
+              if (step < unpackSequence.length) {
+                  clickedPresent.src = unpackSequence[step];
+                  step++;
+              } else {
+                  clearInterval(unpackInterval);
+                  
+                  // Trigger the download after the animation ends
+                  setTimeout(() => {
+                      document.getElementById("download-link").click();
+                      // Game ends here
+                  }, 500);
+              }
+          }, swapInterval);
+
+      }, 1000); 
+  }
+
+  // --- EMPTY SEQUENCE (DECOY PRESENT) ---
+  
+  function handleEmptyClick(clickedPresent) {
+      // Remove the clicked present immediately
+      clickedPresent.remove();
+
+      // Clear any previous "EMPTY" text
+      emptyContainer.innerHTML = '';
+      emptyContainer.style.opacity = 1;
+      
+      let totalTime = 0;
+      let delayCounter = 0;
+
+      // 1. Create and animate the "EMPTY" letters
+      emptySentenceConfig.forEach((item) => {
+          const img = document.createElement("img");
+          img.src = item.src;
+          img.className = "empty-letter"; 
+          
+          const delay = delayCounter * 0.1; 
+          img.style.animationDelay = delay + "s";
+          
+          emptyContainer.appendChild(img);
+          
+          delayCounter++;
+          totalTime = Math.max(totalTime, (delay + 1.5) * 1000); 
+      });
+      
+      // 2. After animation, fade out the "EMPTY" container and restart
+      setTimeout(() => {
+          emptyContainer.style.opacity = 0;
+          
+          // Wait for fade-out to finish (0.8s), then clean up and restart the game
+          setTimeout(() => {
+              emptyContainer.innerHTML = ''; // Clean up letters
+              startGame(); // Restart the present spawning!
+          }, 800); 
+
+      }, totalTime + 500); 
+  }
+
+
+  // --- KICKOFF ---
+  runIntro();
+
+</script>
+
+</body>
+</html>
